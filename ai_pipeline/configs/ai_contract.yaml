@@ -1,0 +1,49 @@
+# Hợp đồng giao diện & thông số hệ thống — ME6615 Đề tài 6
+# Chốt lại cùng thành viên A và B trong buổi sáng Ngày 1.
+
+robot:
+  mass_nominal_kg: 20.0
+  mass_extra_max_kg: 10.0
+  wheel_radius_m: 0.075
+  half_wheelbase_lx_m: 0.20
+  half_track_ly_m: 0.20
+  max_linear_vel_mps: 1.0
+
+rates_hz:
+  wheel_pid: 100
+  ekf: 50
+  mpc: 20
+  ai_residual: 20
+  ai_slip: 50
+
+topics:
+  # Inputs available in real/simulated closed-loop (NO ground truth!)
+  odom_ekf: /odometry/filtered
+  imu: /imu/data
+  joint_states: /joint_states
+  wheel_effort_cmd: /wheel_effort_controller/commands
+  cmd_vel_mpc: /cmd_vel
+  # AI outputs
+  ai_residual_vel: /ai/residual_vel
+  ai_slip_state: /ai/slip_state
+  # Offline labeling & evaluation ONLY
+  ground_truth_odom: /ground_truth/odom
+
+ai_residual:
+  history_steps: 2
+  clip_dv_xy_mps: 0.25
+  clip_domega_radps: 0.50
+  ood_zscore_max: 4.5
+
+ai_slip:
+  window_size: 8          # 8 steps @ 50 Hz = 160 ms (<= 200 ms latency target)
+  slip_vel_diff_thresh: 0.08  # m/s (calibrate on dry vs slick in Day 1-2)
+  min_cmd_speed_mps: 0.05
+  prob_threshold: 0.5
+
+scenarios:
+  S1: {extra_mass_kg: 0.0,  surface: "dry",       purpose: "Nominal"}
+  S2: {extra_mass_kg: 10.0, surface: "dry",       purpose: "Hypothesis test (+50% load)"}
+  S3: {extra_mass_kg: 0.0,  surface: "one_side",  purpose: "Asymmetric slip"}
+  S4: {extra_mass_kg: 10.0, surface: "all_slick", purpose: "Hard case (heavy + slip)"}
+  S5: {extra_mass_kg: "0->10", surface: "dry",    purpose: "Online adaptation"}

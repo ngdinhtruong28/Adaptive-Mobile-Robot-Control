@@ -1,0 +1,26 @@
+# Python / venv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# ROS 2 build artifacts
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Large simulation data & bags (keep .gitkeep)
+data/raw_bags/*
+!data/raw_bags/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# OS / Editor
+.DS_Store
+*.swp
+.vscode/

@@ -1,0 +1,10 @@
+# Python dependencies for ME6615 Topic 6 (AI & MPC)
+# Keep numpy < 2.0 for ABI compatibility with ROS 2 Humble Python 3.10 packages.
+numpy>=1.21.5,<2.0
+scipy>=1.8.0,<1.14
+torch>=2.1.0,<2.5
+scikit-learn>=1.2.0
+osqp>=0.6.3
+pandas>=1.5.0
+matplotlib>=3.5.1
+pyyaml>=6.0

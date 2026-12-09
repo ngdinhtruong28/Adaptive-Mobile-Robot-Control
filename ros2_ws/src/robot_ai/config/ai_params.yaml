@@ -1,0 +1,20 @@
+# Runtime parameters for robot_ai ROS 2 nodes
+slip_detector_node:
+  ros__parameters:
+    rate_hz: 50.0
+    window_size: 8
+    prob_threshold: 0.5
+    debounce_steps: 2
+    odom_topic: /odometry/filtered
+    imu_topic: /imu/data
+    joint_states_topic: /joint_states
+    wheel_effort_topic: /wheel_effort_controller/commands
+    slip_topic: /ai/slip_state
+
+residual_node:
+  ros__parameters:
+    rate_hz: 20.0
+    clip_dv_xy_mps: 0.25
+    clip_domega_radps: 0.50
+    ood_zscore_max: 4.5
+    residual_topic: /ai/residual_vel
