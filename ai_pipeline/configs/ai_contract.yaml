@@ -2,12 +2,18 @@
 # Chốt lại cùng thành viên A và B trong buổi sáng Ngày 1.
 
 robot:
+  drive_type: mecanum            # "mecanum" or "diff" (fallback before 12:00 Day 2)
   mass_nominal_kg: 20.0
   mass_extra_max_kg: 10.0
   wheel_radius_m: 0.075
-  half_wheelbase_lx_m: 0.20
-  half_track_ly_m: 0.20
+  half_wheelbase_lx_m: 0.20      # a = L/2
+  half_track_ly_m: 0.20          # b = W/2
   max_linear_vel_mps: 1.0
+  wheel_joint_names:
+    - front_left_wheel_joint
+    - front_right_wheel_joint
+    - rear_left_wheel_joint
+    - rear_right_wheel_joint
 
 rates_hz:
   wheel_pid: 100
@@ -18,32 +24,43 @@ rates_hz:
 
 topics:
   # Inputs available in real/simulated closed-loop (NO ground truth!)
-  odom_ekf: /odometry/filtered
-  imu: /imu/data
-  joint_states: /joint_states
-  wheel_effort_cmd: /wheel_effort_controller/commands
-  cmd_vel_mpc: /cmd_vel
-  # AI outputs
-  ai_residual_vel: /ai/residual_vel
-  ai_slip_state: /ai/slip_state
+  odom_ekf: /odometry/filtered                 # nav_msgs/msg/Odometry
+  imu: /imu/data                               # sensor_msgs/msg/Imu
+  joint_states: /joint_states                  # sensor_msgs/msg/JointState
+  wheel_effort_cmd: /wheel_effort_controller/commands  # std_msgs/msg/Float64MultiArray
+  cmd_vel_mpc: /cmd_vel                        # geometry_msgs/msg/Twist
+  # AI outputs (std_msgs/geometry_msgs to avoid extra custom msg build deps)
+  ai_residual_vel: /ai/residual_vel            # geometry_msgs/msg/TwistStamped
+  ai_slip_state: /ai/slip_state                # std_msgs/msg/Float32MultiArray [prob, is_slip_flag]
   # Offline labeling & evaluation ONLY
-  ground_truth_odom: /ground_truth/odom
+  ground_truth_odom: /ground_truth/odom        # nav_msgs/msg/Odometry
 
 ai_residual:
-  history_steps: 2
+  history_steps: 2               # t and t-1 (12 dims body vel + cmd + effort + imu)
+  hidden_dims: [64, 64]
   clip_dv_xy_mps: 0.25
   clip_domega_radps: 0.50
   ood_zscore_max: 4.5
+  nominal_tau_s: 0.15            # First-order nominal velocity response lag for delta_v target
 
 ai_slip:
-  window_size: 8          # 8 steps @ 50 Hz = 160 ms (<= 200 ms latency target)
-  slip_vel_diff_thresh: 0.08  # m/s (calibrate on dry vs slick in Day 1-2)
+  window_size: 8                 # 8 steps @ 50 Hz = 160 ms (<= 200 ms latency target)
+  hidden_channels: 32
+  slip_vel_diff_thresh: 0.08     # m/s: ||v_gt - v_enc||_2 > thresh -> slip=1
   min_cmd_speed_mps: 0.05
   prob_threshold: 0.5
+  debounce_steps: 2
+
+training:
+  seed: 42
+  batch_size: 256
+  epochs: 80
+  lr: 0.001
+  patience: 12
 
 scenarios:
-  S1: {extra_mass_kg: 0.0,  surface: "dry",       purpose: "Nominal"}
-  S2: {extra_mass_kg: 10.0, surface: "dry",       purpose: "Hypothesis test (+50% load)"}
-  S3: {extra_mass_kg: 0.0,  surface: "one_side",  purpose: "Asymmetric slip"}
-  S4: {extra_mass_kg: 10.0, surface: "all_slick", purpose: "Hard case (heavy + slip)"}
-  S5: {extra_mass_kg: "0->10", surface: "dry",    purpose: "Online adaptation"}
+  S1: {extra_mass_kg: 0.0,    surface: "dry",       purpose: "Nominal"}
+  S2: {extra_mass_kg: 10.0,   surface: "dry",       purpose: "Hypothesis test (+50% load)"}
+  S3: {extra_mass_kg: 0.0,    surface: "one_side",  purpose: "Asymmetric slip"}
+  S4: {extra_mass_kg: 10.0,   surface: "all_slick", purpose: "Hard case (heavy + slip)"}
+  S5: {extra_mass_kg: "0->10", surface: "dry",      purpose: "Online adaptation"}

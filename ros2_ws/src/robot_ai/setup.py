@@ -20,6 +20,9 @@ setup(
     description="Residual dynamics MLP and slip detector inference nodes.",
     license="MIT",
     entry_points={
-        "console_scripts": [],
+        "console_scripts": [
+            "slip_detector_node = robot_ai.slip_detector_node:main",
+            "residual_node = robot_ai.residual_predictor:main",
+        ],
     },
 )
