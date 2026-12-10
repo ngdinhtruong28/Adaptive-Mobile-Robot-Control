@@ -19,6 +19,9 @@ setup(
     description="Wheel PID, trajectory PID baseline, and OSQP MPC nodes.",
     license="MIT",
     entry_points={
-        "console_scripts": [],
+        "console_scripts": [
+            "wheel_pid_node = robot_control.wheel_pid_node:main",
+            "pid_trajectory_node = robot_control.pid_trajectory_node:main",
+        ],
     },
 )

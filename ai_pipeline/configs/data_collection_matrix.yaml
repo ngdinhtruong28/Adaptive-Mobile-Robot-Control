@@ -1,0 +1,36 @@
+# Ma trận kịch bản thu thập dữ liệu (Người C)
+# Chia split ngay từ run_id để tuyệt đối không rò rỉ dữ liệu giữa train / val / test.
+# - train: tải 0, 3, 6, 10 kg (sàn khô + trơn)
+# - val:   tải 5 kg (giữ riêng để early stopping & tune ngưỡng)
+# - test:  tải 8 kg (unseen mass) + các kịch bản chuẩn S1..S5
+
+runs:
+  # --- TRAIN (đa dạng tải, mặt sàn và quỹ đạo kích thích) ---
+  - {run_id: train_m0_dry_fig8_01,    split: train, scenario: custom, extra_mass_kg: 0.0,  surface: dry,       controller: pid, trajectory: figure8,    duration_s: 45, seed: 101}
+  - {run_id: train_m0_dry_excit_02,   split: train, scenario: custom, extra_mass_kg: 0.0,  surface: dry,       controller: pid, trajectory: excitation, duration_s: 45, seed: 102}
+  - {run_id: train_m0_one_fig8_03,    split: train, scenario: custom, extra_mass_kg: 0.0,  surface: one_side,  controller: pid, trajectory: figure8,    duration_s: 45, seed: 103}
+  - {run_id: train_m0_slick_excit_04, split: train, scenario: custom, extra_mass_kg: 0.0,  surface: all_slick, controller: pid, trajectory: excitation, duration_s: 45, seed: 104}
+
+  - {run_id: train_m3_dry_fig8_05,    split: train, scenario: custom, extra_mass_kg: 3.0,  surface: dry,       controller: pid, trajectory: figure8,    duration_s: 45, seed: 105}
+  - {run_id: train_m3_dry_excit_06,   split: train, scenario: custom, extra_mass_kg: 3.0,  surface: dry,       controller: pid, trajectory: excitation, duration_s: 45, seed: 106}
+  - {run_id: train_m3_one_circle_07,  split: train, scenario: custom, extra_mass_kg: 3.0,  surface: one_side,  controller: pid, trajectory: circle,     duration_s: 45, seed: 107}
+  - {run_id: train_m3_slick_fig8_08,  split: train, scenario: custom, extra_mass_kg: 3.0,  surface: all_slick, controller: pid, trajectory: figure8,    duration_s: 45, seed: 108}
+
+  - {run_id: train_m6_dry_fig8_09,    split: train, scenario: custom, extra_mass_kg: 6.0,  surface: dry,       controller: pid, trajectory: figure8,    duration_s: 45, seed: 109}
+  - {run_id: train_m6_dry_excit_10,   split: train, scenario: custom, extra_mass_kg: 6.0,  surface: dry,       controller: pid, trajectory: excitation, duration_s: 45, seed: 110}
+  - {run_id: train_m6_one_fig8_11,    split: train, scenario: custom, extra_mass_kg: 6.0,  surface: one_side,  controller: pid, trajectory: figure8,    duration_s: 45, seed: 111}
+  - {run_id: train_m6_slick_excit_12, split: train, scenario: custom, extra_mass_kg: 6.0,  surface: all_slick, controller: pid, trajectory: excitation, duration_s: 45, seed: 112}
+
+  - {run_id: train_m10_dry_fig8_13,   split: train, scenario: custom, extra_mass_kg: 10.0, surface: dry,       controller: pid, trajectory: figure8,    duration_s: 45, seed: 113}
+  - {run_id: train_m10_dry_excit_14,  split: train, scenario: custom, extra_mass_kg: 10.0, surface: dry,       controller: pid, trajectory: excitation, duration_s: 45, seed: 114}
+  - {run_id: train_m10_one_circle_15, split: train, scenario: custom, extra_mass_kg: 10.0, surface: one_side,  controller: pid, trajectory: circle,     duration_s: 45, seed: 115}
+  - {run_id: train_m10_slick_fig8_16, split: train, scenario: custom, extra_mass_kg: 10.0, surface: all_slick, controller: pid, trajectory: figure8,    duration_s: 45, seed: 116}
+
+  # --- VAL (tải 5 kg chưa từng xuất hiện trong train) ---
+  - {run_id: val_m5_dry_fig8_01,      split: val,   scenario: custom, extra_mass_kg: 5.0,  surface: dry,       controller: pid, trajectory: figure8,    duration_s: 45, seed: 201}
+  - {run_id: val_m5_one_fig8_02,      split: val,   scenario: custom, extra_mass_kg: 5.0,  surface: one_side,  controller: pid, trajectory: figure8,    duration_s: 45, seed: 202}
+  - {run_id: val_m5_slick_excit_03,   split: val,   scenario: custom, extra_mass_kg: 5.0,  surface: all_slick, controller: pid, trajectory: excitation, duration_s: 45, seed: 203}
+
+  # --- TEST (tải 8 kg unseen + các kịch bản chuẩn S1..S5) ---
+  - {run_id: test_m8_dry_fig8_01,     split: test,  scenario: custom, extra_mass_kg: 8.0,  surface: dry,       controller: pid, trajectory: figure8,    duration_s: 45, seed: 301}
+  - {run_id: test_m8_slick_fig8_02,   split: test,  scenario: custom, extra_mass_kg: 8.0,  surface: all_slick, controller: pid, trajectory: figure8,    duration_s: 45, seed: 302}

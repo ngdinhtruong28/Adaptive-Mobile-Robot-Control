@@ -128,7 +128,7 @@ def process_run(run_dir: Path, contract: dict) -> Tuple[dict, dict]:
     slip_thresh = float(contract["ai_slip"]["slip_vel_diff_thresh"])
     min_cmd = float(contract["ai_slip"]["min_cmd_speed_mps"])
 
-    steps, labels, enc_ekf_diff = [], [], []
+    steps, labels, enc_ekf_diff, gt_enc_diff = [], [], [], []
     for k in range(len(v_ekf50)):
         v_enc = wheel_speeds_to_body_twist(
             wv50[k],
@@ -140,28 +140,36 @@ def process_run(run_dir: Path, contract: dict) -> Tuple[dict, dict]:
         steps.append(build_slip_step_features(v_ekf50[k], v_enc, wv50[k], eff50[k], imu50[k]))
         cmd_norm = float(np.linalg.norm(u50[k, :2])) + 0.4 * abs(float(u50[k, 2]))
         gt_err = float(np.linalg.norm(v_gt50[k, :2] - v_enc[:2]))
-        labels.append(1 if (cmd_norm > min_cmd and gt_err > slip_thresh) else 0)
+        is_moving = cmd_norm > min_cmd
+        labels.append(1 if (is_moving and gt_err > slip_thresh) else 0)
         enc_ekf_diff.append(float(np.linalg.norm(v_ekf50[k, :2] - v_enc[:2])))
+        gt_enc_diff.append(gt_err if is_moving else np.nan)
 
     steps_arr = np.stack(steps, axis=0)
-    x_slip, y_slip, baseline_score = [], [], []
+    x_slip, y_slip, baseline_score, gt_err_out = [], [], [], []
     for k in range(w_size - 1, len(steps_arr)):
         x_slip.append(steps_arr[k - w_size + 1 : k + 1])
         y_slip.append(labels[k])
         baseline_score.append(enc_ekf_diff[k])
+        gt_err_out.append(gt_enc_diff[k])
 
     res_out = {
         "X": np.stack(x_res, axis=0),
         "y": np.stack(y_res, axis=0),
         "split": meta["split"],
         "run_id": meta["run_id"],
+        "surface": meta.get("surface", "dry"),
+        "extra_mass_kg": float(meta.get("extra_mass_kg", 0.0)),
     }
     slip_out = {
         "X": np.stack(x_slip, axis=0),
         "y": np.asarray(y_slip, dtype=np.int64),
         "baseline_score": np.asarray(baseline_score, dtype=np.float32),
+        "gt_enc_diff": np.asarray(gt_err_out, dtype=np.float32),
         "split": meta["split"],
         "run_id": meta["run_id"],
+        "surface": meta.get("surface", "dry"),
+        "extra_mass_kg": float(meta.get("extra_mass_kg", 0.0)),
     }
     return res_out, slip_out
 
@@ -190,9 +198,13 @@ def main() -> None:
         y_all = np.concatenate([p["y"] for p in parts], axis=0)
         split_all = np.concatenate([np.full(len(p["y"]), p["split"]) for p in parts])
         run_all = np.concatenate([np.full(len(p["y"]), p["run_id"]) for p in parts])
-        extra = {}
+        surf_all = np.concatenate([np.full(len(p["y"]), p["surface"]) for p in parts])
+        mass_all = np.concatenate([np.full(len(p["y"]), p["extra_mass_kg"], dtype=np.float32) for p in parts])
+        extra = {"surface": surf_all, "extra_mass_kg": mass_all}
         if "baseline_score" in parts[0]:
             extra["baseline_score"] = np.concatenate([p["baseline_score"] for p in parts], axis=0)
+        if "gt_enc_diff" in parts[0]:
+            extra["gt_enc_diff"] = np.concatenate([p["gt_enc_diff"] for p in parts], axis=0)
         np.savez_compressed(args.out_dir / name, X=x_all, y=y_all, split=split_all, run_id=run_all, **extra)
         print(f"Saved {args.out_dir / name}: X={x_all.shape}, y={y_all.shape}")
 

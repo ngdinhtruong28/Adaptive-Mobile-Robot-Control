@@ -1,0 +1,266 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="mecanum_robot">
+
+  <xacro:arg name="extra_mass_kg" default="0.0"/>
+  <xacro:arg name="drive_type" default="mecanum"/>
+
+  <xacro:property name="extra_mass" value="$(arg extra_mass_kg)"/>
+  <xacro:property name="drive_mode" value="$(arg drive_type)"/>
+
+  <!-- Mechanical specs from ME6615 Topic 6 plan -->
+  <xacro:property name="base_mass" value="20.0"/>
+  <xacro:property name="chassis_lx" value="0.44"/>
+  <xacro:property name="chassis_ly" value="0.32"/>
+  <xacro:property name="chassis_lz" value="0.10"/>
+
+  <xacro:property name="wheel_lx" value="0.20"/>
+  <xacro:property name="wheel_ly" value="0.20"/>
+  <xacro:property name="wheel_radius" value="0.075"/>
+  <xacro:property name="wheel_width" value="0.045"/>
+  <xacro:property name="wheel_mass" value="0.8"/>
+
+  <!-- Roller properties (12 passive rollers around rim) -->
+  <xacro:property name="roller_radius" value="0.011"/>
+  <xacro:property name="roller_length" value="0.030"/>
+  <xacro:property name="roller_hub_r" value="${wheel_radius - roller_radius}"/>
+  <xacro:property name="roller_mass" value="0.02"/>
+
+  <material name="dark_gray"><color rgba="0.25 0.25 0.28 1.0"/></material>
+  <material name="blue"><color rgba="0.15 0.45 0.85 1.0"/></material>
+  <material name="orange"><color rgba="0.95 0.50 0.10 1.0"/></material>
+  <material name="black"><color rgba="0.10 0.10 0.10 1.0"/></material>
+
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertia
+      ixx="${m * (y*y + z*z) / 12.0}" ixy="0.0" ixz="0.0"
+      iyy="${m * (x*x + z*z) / 12.0}" iyz="0.0"
+      izz="${m * (x*x + y*y) / 12.0}"/>
+  </xacro:macro>
+
+  <xacro:macro name="cyl_inertia" params="m r l">
+    <inertia
+      ixx="${m * (3*r*r + l*l) / 12.0}" ixy="0.0" ixz="0.0"
+      iyy="${m * (3*r*r + l*l) / 12.0}" iyz="0.0"
+      izz="${0.5 * m * r * r}"/>
+  </xacro:macro>
+
+  <!-- Base links -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius + 0.025}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${base_mass}"/>
+      <xacro:box_inertia m="${base_mass}" x="${chassis_lx}" y="${chassis_ly}" z="${chassis_lz}"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${chassis_lx} ${chassis_ly} ${chassis_lz}"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${chassis_lx} ${chassis_ly} ${chassis_lz}"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Configurable payload link (0..10 kg) -->
+  <xacro:if value="${extra_mass > 0.001}">
+    <joint name="payload_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="payload_link"/>
+      <origin xyz="0 0 ${chassis_lz/2.0 + 0.04}" rpy="0 0 0"/>
+    </joint>
+    <link name="payload_link">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="${extra_mass}"/>
+        <xacro:box_inertia m="${extra_mass}" x="0.24" y="0.20" z="0.08"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><box size="0.24 0.20 0.08"/></geometry>
+        <material name="orange"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><box size="0.24 0.20 0.08"/></geometry>
+      </collision>
+    </link>
+  </xacro:if>
+
+  <!-- IMU Link -->
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0.02" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link">
+    <inertial>
+      <mass value="0.05"/>
+      <xacro:box_inertia m="0.05" x="0.02" y="0.02" z="0.01"/>
+    </inertial>
+  </link>
+
+  <!-- Recursive roller ring macro (12 rollers per mecanum wheel) -->
+  <xacro:macro name="roller_ring" params="prefix sign idx:=0 count:=12">
+    <xacro:if value="${idx &lt; count}">
+      <xacro:property name="phi" value="${2.0 * pi * idx / count}"/>
+      <link name="${prefix}_roller_${idx}_link">
+        <inertial>
+          <mass value="${roller_mass}"/>
+          <xacro:cyl_inertia m="${roller_mass}" r="${roller_radius}" l="${roller_length}"/>
+        </inertial>
+        <visual>
+          <geometry><cylinder radius="${roller_radius}" length="${roller_length}"/></geometry>
+          <material name="black"/>
+        </visual>
+        <collision>
+          <geometry><cylinder radius="${roller_radius}" length="${roller_length}"/></geometry>
+        </collision>
+      </link>
+
+      <link name="${prefix}_roller_mount_${idx}"/>
+      <joint name="${prefix}_roller_mount_${idx}_joint" type="fixed">
+        <parent link="${prefix}_wheel_link"/>
+        <child link="${prefix}_roller_mount_${idx}"/>
+        <origin xyz="${roller_hub_r * cos(phi)} 0 ${roller_hub_r * sin(phi)}" rpy="0 ${-phi - pi/2.0} 0"/>
+      </joint>
+
+      <joint name="${prefix}_roller_${idx}_joint" type="continuous">
+        <parent link="${prefix}_roller_mount_${idx}"/>
+        <child link="${prefix}_roller_${idx}_link"/>
+        <origin xyz="0 0 0" rpy="${-sign * pi/4.0} ${pi/2.0} 0"/>
+        <axis xyz="0 0 1"/>
+        <dynamics damping="0.0001" friction="0.0"/>
+      </joint>
+
+      <gazebo reference="${prefix}_roller_${idx}_link">
+        <mu1>1.0</mu1>
+        <mu2>1.0</mu2>
+        <kp>1000000.0</kp>
+        <kd>100.0</kd>
+      </gazebo>
+
+      <xacro:roller_ring prefix="${prefix}" sign="${sign}" idx="${idx + 1}" count="${count}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <!-- Wheel Macro -->
+  <xacro:macro name="wheel" params="prefix x_pos y_pos sign">
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_wheel_link"/>
+      <origin xyz="${x_pos} ${y_pos} -0.025" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="5.0" velocity="30.0"/>
+      <dynamics damping="0.02" friction="0.01"/>
+    </joint>
+
+    <link name="${prefix}_wheel_link">
+      <inertial>
+        <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+        <mass value="${wheel_mass}"/>
+        <xacro:cyl_inertia m="${wheel_mass}" r="${wheel_radius}" l="${wheel_width}"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+        <geometry>
+          <cylinder radius="${roller_hub_r if drive_mode == 'mecanum' else wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="dark_gray"/>
+      </visual>
+      <xacro:unless value="${drive_mode == 'mecanum'}">
+        <collision>
+          <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+          <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        </collision>
+      </xacro:unless>
+    </link>
+
+    <xacro:if value="${drive_mode == 'mecanum'}">
+      <xacro:roller_ring prefix="${prefix}" sign="${sign}"/>
+    </xacro:if>
+    <xacro:unless value="${drive_mode == 'mecanum'}">
+      <gazebo reference="${prefix}_wheel_link">
+        <mu1>1.0</mu1>
+        <mu2>0.8</mu2>
+      </gazebo>
+    </xacro:unless>
+  </xacro:macro>
+
+  <!-- 4 wheels: FL/RR sign=-1, FR/RL sign=+1 matching robot_ai kinematics -->
+  <xacro:wheel prefix="front_left"  x_pos="${wheel_lx}"  y_pos="${wheel_ly}"  sign="-1"/>
+  <xacro:wheel prefix="front_right" x_pos="${wheel_lx}"  y_pos="${-wheel_ly}" sign="1"/>
+  <xacro:wheel prefix="rear_left"   x_pos="${-wheel_lx}" y_pos="${wheel_ly}"  sign="1"/>
+  <xacro:wheel prefix="rear_right"  x_pos="${-wheel_lx}" y_pos="${-wheel_ly}" sign="-1"/>
+
+  <!-- ros2_control effort interface -->
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <joint name="front_left_wheel_joint">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="front_right_wheel_joint">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="rear_left_wheel_joint">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="rear_right_wheel_joint">
+      <command_interface name="effort"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+
+  <!-- Gazebo plugins -->
+  <gazebo>
+    <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find robot_description)/config/controllers.yaml</parameters>
+    </plugin>
+    <plugin filename="libignition-gazebo-odometry-publisher-system.so"
+            name="ignition::gazebo::systems::OdometryPublisher">
+      <odom_frame>odom</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>3</dimensions>
+    </plugin>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>1</always_on>
+      <update_rate>100</update_rate>
+      <visualize>false</visualize>
+      <topic>imu</topic>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.003</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+</robot>
