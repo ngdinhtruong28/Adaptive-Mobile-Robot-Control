@@ -20,8 +20,8 @@
   <xacro:property name="wheel_mass" value="0.8"/>
 
   <!-- Roller properties (12 passive rollers around rim) -->
-  <xacro:property name="roller_radius" value="0.011"/>
-  <xacro:property name="roller_length" value="0.030"/>
+  <xacro:property name="roller_radius" value="0.010"/>
+  <xacro:property name="roller_length" value="0.024"/>
   <xacro:property name="roller_hub_r" value="${wheel_radius - roller_radius}"/>
   <xacro:property name="roller_mass" value="0.02"/>
 
@@ -201,10 +201,10 @@
   <xacro:wheel prefix="rear_left"   x_pos="${-wheel_lx}" y_pos="${wheel_ly}"  sign="1"/>
   <xacro:wheel prefix="rear_right"  x_pos="${-wheel_lx}" y_pos="${-wheel_ly}" sign="-1"/>
 
-  <!-- ros2_control effort interface -->
-  <ros2_control name="GazeboSimSystem" type="system">
+  <!-- ros2_control effort interface (Gazebo Classic) -->
+  <ros2_control name="GazeboSystem" type="system">
     <hardware>
-      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      <plugin>gazebo_ros2_control/GazeboSystem</plugin>
     </hardware>
     <joint name="front_left_wheel_joint">
       <command_interface name="effort"/>
@@ -228,26 +228,26 @@
     </joint>
   </ros2_control>
 
-  <!-- Gazebo plugins -->
+  <!-- Gazebo Classic plugins -->
   <gazebo>
-    <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+    <plugin name="gazebo_ros2_control" filename="libgazebo_ros2_control.so">
       <parameters>$(find robot_description)/config/controllers.yaml</parameters>
     </plugin>
-    <plugin filename="libignition-gazebo-odometry-publisher-system.so"
-            name="ignition::gazebo::systems::OdometryPublisher">
-      <odom_frame>odom</odom_frame>
-      <robot_base_frame>base_footprint</robot_base_frame>
-      <odom_publish_frequency>50</odom_publish_frequency>
-      <dimensions>3</dimensions>
+    <plugin name="p3d_ground_truth" filename="libgazebo_ros_p3d.so">
+      <ros>
+        <remapping>odom:=/ground_truth/odom</remapping>
+      </ros>
+      <body_name>base_footprint</body_name>
+      <frame_name>odom</frame_name>
+      <update_rate>50.0</update_rate>
     </plugin>
   </gazebo>
 
   <gazebo reference="imu_link">
     <sensor name="imu_sensor" type="imu">
-      <always_on>1</always_on>
-      <update_rate>100</update_rate>
+      <always_on>true</always_on>
+      <update_rate>100.0</update_rate>
       <visualize>false</visualize>
-      <topic>imu</topic>
       <imu>
         <angular_velocity>
           <x><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></x>
@@ -260,6 +260,12 @@
           <z><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></z>
         </linear_acceleration>
       </imu>
+      <plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
+        <ros>
+          <remapping>~/out:=/imu/data</remapping>
+        </ros>
+        <initial_orientation_as_reference>false</initial_orientation_as_reference>
+      </plugin>
     </sensor>
   </gazebo>
 

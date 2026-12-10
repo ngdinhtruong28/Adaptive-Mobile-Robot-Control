@@ -1,4 +1,4 @@
-"""Launch Gazebo Fortress + robot + ros_gz_bridge + EKF + Wheel PID for data collection."""
+"""Launch Gazebo Classic + robot + EKF + Wheel PID for data collection."""
 
 import os
 from ament_index_python.packages import get_package_share_directory
@@ -20,13 +20,13 @@ def _launch_setup(context):
     extra_mass = LaunchConfiguration("extra_mass_kg").perform(context)
     surface = LaunchConfiguration("surface").perform(context)
     drive_type = LaunchConfiguration("drive_type").perform(context)
-    gui = LaunchConfiguration("gui").perform(context).lower() == "true"
+    gui = LaunchConfiguration("gui").perform(context).lower()
     auto_traj = LaunchConfiguration("auto_traj").perform(context).lower() == "true"
     traj_name = LaunchConfiguration("trajectory").perform(context)
 
     desc_pkg = get_package_share_directory("robot_description")
     gz_pkg = get_package_share_directory("robot_gazebo")
-    ros_gz_sim_pkg = get_package_share_directory("ros_gz_sim")
+    gazebo_ros_pkg = get_package_share_directory("gazebo_ros")
 
     xacro_file = os.path.join(desc_pkg, "urdf", "mecanum_robot.urdf.xacro")
     ekf_yaml = os.path.join(desc_pkg, "config", "ekf.yaml")
@@ -41,12 +41,15 @@ def _launch_setup(context):
         value_type=str,
     )
 
-    gz_flags = "-r " if gui else "-r -s "
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(ros_gz_sim_pkg, "launch", "gz_sim.launch.py")
+            os.path.join(gazebo_ros_pkg, "launch", "gazebo.launch.py")
         ),
-        launch_arguments={"gz_args": f"{gz_flags}{world_file}"}.items(),
+        launch_arguments={
+            "world": world_file,
+            "gui": gui,
+            "pause": "false",
+        }.items(),
     )
 
     rsp = Node(
@@ -57,31 +60,15 @@ def _launch_setup(context):
     )
 
     spawn_entity = Node(
-        package="ros_gz_sim",
-        executable="create",
+        package="gazebo_ros",
+        executable="spawn_entity.py",
         output="screen",
         arguments=[
             "-topic", "robot_description",
-            "-name", "mecanum_robot",
+            "-entity", "mecanum_robot",
             "-x", "0.0",
             "-y", "0.0",
             "-z", "0.02",
-        ],
-    )
-
-    bridge = Node(
-        package="ros_gz_bridge",
-        executable="parameter_bridge",
-        output="screen",
-        parameters=[{"use_sim_time": True}],
-        arguments=[
-            "/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock",
-            "/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU",
-            "/model/mecanum_robot/odometry@nav_msgs/msg/Odometry[ignition.msgs.Odometry",
-        ],
-        remappings=[
-            ("/imu", "/imu/data"),
-            ("/model/mecanum_robot/odometry", "/ground_truth/odom"),
         ],
     )
 
@@ -121,7 +108,7 @@ def _launch_setup(context):
         parameters=[{"use_sim_time": True, "drive_type": drive_type}],
     )
 
-    nodes = [gazebo, rsp, spawn_entity, bridge, load_controllers, ekf_node, wheel_pid]
+    nodes = [gazebo, rsp, spawn_entity, load_controllers, ekf_node, wheel_pid]
 
     if auto_traj:
         nodes.append(
