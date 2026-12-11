@@ -7,6 +7,13 @@
       <real_time_update_rate>1000</real_time_update_rate>
     </physics>
 
+    <gui fullscreen="0">
+      <camera name="user_camera">
+        <pose>0.0 -4.8 3.6 0.0 0.62 1.5708</pose>
+        <view_controller>orbit</view_controller>
+      </camera>
+    </gui>
+
     <light type="directional" name="sun">
       <cast_shadows>true</cast_shadows>
       <pose>0 0 10 0 0 0</pose>
@@ -15,6 +22,7 @@
       <direction>-0.5 0.1 -0.9</direction>
     </light>
 
+    <!-- Dry floor (mu = 0.95) -->
     <model name="dry_ground">
       <static>true</static>
       <link name="link">
@@ -22,19 +30,58 @@
           <pose>0 0 -0.05 0 0 0</pose>
           <geometry><box><size>40 40 0.1</size></box></geometry>
           <surface>
-            <friction>
-              <ode><mu>0.95</mu><mu2>0.95</mu2></ode>
-            </friction>
+            <friction><ode><mu>0.95</mu><mu2>0.95</mu2></ode></friction>
           </surface>
         </collision>
         <visual name="visual">
           <pose>0 0 -0.05 0 0 0</pose>
           <geometry><box><size>40 40 0.1</size></box></geometry>
           <material>
-            <ambient>0.75 0.75 0.75 1</ambient>
-            <diffuse>0.75 0.75 0.75 1</diffuse>
+            <ambient>0.72 0.72 0.72 1</ambient>
+            <diffuse>0.72 0.72 0.72 1</diffuse>
           </material>
         </visual>
+      </link>
+    </model>
+
+    <!-- Visual-only reference markings & arena border (no collision) -->
+    <model name="arena_markings">
+      <static>true</static>
+      <link name="link">
+        <!-- Origin marker (green) -->
+        <visual name="origin_pad">
+          <pose>0 0 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>0.18</radius><length>0.002</length></cylinder></geometry>
+          <material><ambient>0.1 0.75 0.25 1</ambient><diffuse>0.1 0.75 0.25 1</diffuse></material>
+        </visual>
+        <!-- +X axis indicator (red) -->
+        <visual name="axis_x">
+          <pose>1.0 0 0.0015 0 0 0</pose>
+          <geometry><box><size>2.0 0.04 0.002</size></box></geometry>
+          <material><ambient>0.85 0.15 0.15 1</ambient><diffuse>0.85 0.15 0.15 1</diffuse></material>
+        </visual>
+        <!-- +Y axis indicator (green) -->
+        <visual name="axis_y">
+          <pose>0 1.0 0.0015 0 0 0</pose>
+          <geometry><box><size>0.04 2.0 0.002</size></box></geometry>
+          <material><ambient>0.15 0.75 0.15 1</ambient><diffuse>0.15 0.75 0.15 1</diffuse></material>
+        </visual>
+        <!-- 2m box reference outline -->
+        <visual name="grid_x_p2"><pose>2 0 0.001 0 0 0</pose><geometry><box><size>0.03 8 0.002</size></box></geometry><material><ambient>0.35 0.35 0.35 1</ambient><diffuse>0.35 0.35 0.35 1</diffuse></material></visual>
+        <visual name="grid_x_m2"><pose>-2 0 0.001 0 0 0</pose><geometry><box><size>0.03 8 0.002</size></box></geometry><material><ambient>0.35 0.35 0.35 1</ambient><diffuse>0.35 0.35 0.35 1</diffuse></material></visual>
+        <visual name="grid_y_p2"><pose>0 2 0.001 0 0 0</pose><geometry><box><size>8 0.03 0.002</size></box></geometry><material><ambient>0.35 0.35 0.35 1</ambient><diffuse>0.35 0.35 0.35 1</diffuse></material></visual>
+        <visual name="grid_y_m2"><pose>0 -2 0.001 0 0 0</pose><geometry><box><size>8 0.03 0.002</size></box></geometry><material><ambient>0.35 0.35 0.35 1</ambient><diffuse>0.35 0.35 0.35 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- 4 corner orange bollards at +-4m so motion is obvious -->
+    <model name="arena_bollards">
+      <static>true</static>
+      <link name="link">
+        <visual name="b1"><pose>4 4 0.25 0 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.5</length></cylinder></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual>
+        <visual name="b2"><pose>4 -4 0.25 0 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.5</length></cylinder></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual>
+        <visual name="b3"><pose>-4 4 0.25 0 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.5</length></cylinder></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual>
+        <visual name="b4"><pose>-4 -4 0.25 0 0 0</pose><geometry><cylinder><radius>0.08</radius><length>0.5</length></cylinder></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual>
       </link>
     </model>
   </world>

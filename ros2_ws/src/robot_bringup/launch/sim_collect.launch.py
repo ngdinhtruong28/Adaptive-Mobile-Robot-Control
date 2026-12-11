@@ -75,21 +75,39 @@ def _launch_setup(context):
     js_spawner = Node(
         package="controller_manager",
         executable="spawner",
-        arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager"],
+        arguments=[
+            "joint_state_broadcaster",
+            "--controller-manager", "/controller_manager",
+            "--controller-manager-timeout", "60.0",
+        ],
         output="screen",
     )
 
     effort_spawner = Node(
         package="controller_manager",
         executable="spawner",
-        arguments=["wheel_effort_controller", "--controller-manager", "/controller_manager"],
+        arguments=[
+            "wheel_effort_controller",
+            "--controller-manager", "/controller_manager",
+            "--controller-manager-timeout", "60.0",
+        ],
         output="screen",
+    )
+
+    # Load controllers sequentially: the effort controller depends on the
+    # controller manager and hardware interfaces being ready after the robot
+    # has been inserted into Gazebo.
+    load_effort_controller = RegisterEventHandler(
+        OnProcessExit(
+            target_action=js_spawner,
+            on_exit=[effort_spawner],
+        )
     )
 
     load_controllers = RegisterEventHandler(
         OnProcessExit(
             target_action=spawn_entity,
-            on_exit=[js_spawner, effort_spawner],
+            on_exit=[js_spawner],
         )
     )
 
@@ -108,7 +126,10 @@ def _launch_setup(context):
         parameters=[{"use_sim_time": True, "drive_type": drive_type}],
     )
 
-    nodes = [gazebo, rsp, spawn_entity, load_controllers, ekf_node, wheel_pid]
+    nodes = [
+        gazebo, rsp, spawn_entity, load_controllers,
+        load_effort_controller, ekf_node, wheel_pid,
+    ]
 
     if auto_traj:
         nodes.append(

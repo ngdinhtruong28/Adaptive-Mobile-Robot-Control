@@ -7,11 +7,11 @@
   <xacro:property name="extra_mass" value="$(arg extra_mass_kg)"/>
   <xacro:property name="drive_mode" value="$(arg drive_type)"/>
 
-  <!-- Mechanical specs from ME6615 Topic 6 plan -->
-  <xacro:property name="base_mass" value="20.0"/>
+  <!-- Mechanical specs from ME6615 Topic 6 plan (chassis + trim + IMU ~= 20.0 kg) -->
+  <xacro:property name="base_mass" value="19.86"/>
   <xacro:property name="chassis_lx" value="0.44"/>
-  <xacro:property name="chassis_ly" value="0.32"/>
-  <xacro:property name="chassis_lz" value="0.10"/>
+  <xacro:property name="chassis_ly" value="0.30"/>
+  <xacro:property name="chassis_lz" value="0.085"/>
 
   <xacro:property name="wheel_lx" value="0.20"/>
   <xacro:property name="wheel_ly" value="0.20"/>
@@ -23,12 +23,17 @@
   <xacro:property name="roller_radius" value="0.010"/>
   <xacro:property name="roller_length" value="0.024"/>
   <xacro:property name="roller_hub_r" value="${wheel_radius - roller_radius}"/>
-  <xacro:property name="roller_mass" value="0.02"/>
+  <xacro:property name="roller_mass" value="0.05"/>
 
-  <material name="dark_gray"><color rgba="0.25 0.25 0.28 1.0"/></material>
-  <material name="blue"><color rgba="0.15 0.45 0.85 1.0"/></material>
+  <!-- RViz materials -->
+  <material name="dark_gray"><color rgba="0.22 0.24 0.27 1.0"/></material>
+  <material name="blue"><color rgba="0.12 0.42 0.82 1.0"/></material>
+  <material name="green"><color rgba="0.12 0.80 0.25 1.0"/></material>
+  <material name="red"><color rgba="0.85 0.15 0.15 1.0"/></material>
+  <material name="turquoise"><color rgba="0.10 0.78 0.78 1.0"/></material>
   <material name="orange"><color rgba="0.95 0.50 0.10 1.0"/></material>
   <material name="black"><color rgba="0.10 0.10 0.10 1.0"/></material>
+  <material name="gray"><color rgba="0.45 0.48 0.52 1.0"/></material>
 
   <xacro:macro name="box_inertia" params="m x y z">
     <inertia
@@ -62,51 +67,146 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry><box size="${chassis_lx} ${chassis_ly} ${chassis_lz}"/></geometry>
-      <material name="blue"/>
+      <material name="dark_gray"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry><box size="${chassis_lx} ${chassis_ly} ${chassis_lz}"/></geometry>
     </collision>
   </link>
+  <gazebo reference="base_link">
+    <material>Gazebo/DarkGrey</material>
+  </gazebo>
 
-  <!-- Configurable payload link (0..10 kg) -->
+  <!-- Upper AMR deck (visual styling) -->
+  <joint name="top_deck_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="top_deck_link"/>
+    <origin xyz="0 0 ${chassis_lz/2.0 + 0.008}" rpy="0 0 0"/>
+  </joint>
+  <link name="top_deck_link">
+    <inertial>
+      <mass value="0.05"/>
+      <xacro:box_inertia m="0.05" x="0.40" y="0.28" z="0.016"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.40 0.28 0.016"/></geometry>
+      <material name="blue"/>
+    </visual>
+  </link>
+  <gazebo reference="top_deck_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+
+  <!-- FRONT indicator (+X) green bumper + forward arrow bar -->
+  <joint name="front_indicator_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="front_indicator_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="front_indicator_link">
+    <inertial>
+      <mass value="0.02"/>
+      <xacro:box_inertia m="0.02" x="0.05" y="0.26" z="0.04"/>
+    </inertial>
+    <!-- Front bumper -->
+    <visual>
+      <origin xyz="${chassis_lx/2.0 + 0.015} 0 -0.005" rpy="0 0 0"/>
+      <geometry><box size="0.03 0.28 0.05"/></geometry>
+      <material name="green"/>
+    </visual>
+    <!-- Top forward arrow shaft (+X) -->
+    <visual>
+      <origin xyz="0.14 0 ${chassis_lz/2.0 + 0.020}" rpy="0 0 0"/>
+      <geometry><box size="0.10 0.035 0.008"/></geometry>
+      <material name="green"/>
+    </visual>
+    <!-- Top forward arrow head (+X) -->
+    <visual>
+      <origin xyz="0.18 0 ${chassis_lz/2.0 + 0.020}" rpy="0 0 ${pi/4.0}"/>
+      <geometry><box size="0.055 0.055 0.008"/></geometry>
+      <material name="green"/>
+    </visual>
+  </link>
+  <gazebo reference="front_indicator_link">
+    <material>Gazebo/Green</material>
+  </gazebo>
+
+  <!-- REAR indicator (-X) red tail bar + battery pack -->
+  <joint name="rear_indicator_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="rear_indicator_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="rear_indicator_link">
+    <inertial>
+      <mass value="0.02"/>
+      <xacro:box_inertia m="0.02" x="0.05" y="0.26" z="0.04"/>
+    </inertial>
+    <!-- Rear tail bumper -->
+    <visual>
+      <origin xyz="${-chassis_lx/2.0 - 0.012} 0 -0.005" rpy="0 0 0"/>
+      <geometry><box size="0.024 0.26 0.045"/></geometry>
+      <material name="red"/>
+    </visual>
+    <!-- Rear battery module visual -->
+    <visual>
+      <origin xyz="-0.14 0 ${chassis_lz/2.0 + 0.028}" rpy="0 0 0"/>
+      <geometry><box size="0.09 0.20 0.025"/></geometry>
+      <material name="red"/>
+    </visual>
+  </link>
+  <gazebo reference="rear_indicator_link">
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <!-- Visible IMU module mounted on top deck -->
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.06 0 ${chassis_lz/2.0 + 0.023}" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link">
+    <inertial>
+      <mass value="0.05"/>
+      <xacro:box_inertia m="0.05" x="0.045" y="0.045" z="0.014"/>
+    </inertial>
+    <visual>
+      <geometry><box size="0.045 0.045 0.014"/></geometry>
+      <material name="turquoise"/>
+    </visual>
+  </link>
+  <gazebo reference="imu_link">
+    <material>Gazebo/Turquoise</material>
+  </gazebo>
+
+  <!-- Configurable payload block (0..10 kg) -->
   <xacro:if value="${extra_mass > 0.001}">
     <joint name="payload_joint" type="fixed">
       <parent link="base_link"/>
       <child link="payload_link"/>
-      <origin xyz="0 0 ${chassis_lz/2.0 + 0.04}" rpy="0 0 0"/>
+      <origin xyz="-0.02 0 ${chassis_lz/2.0 + 0.056}" rpy="0 0 0"/>
     </joint>
     <link name="payload_link">
       <inertial>
         <origin xyz="0 0 0" rpy="0 0 0"/>
         <mass value="${extra_mass}"/>
-        <xacro:box_inertia m="${extra_mass}" x="0.24" y="0.20" z="0.08"/>
+        <xacro:box_inertia m="${extra_mass}" x="0.22" y="0.20" z="0.08"/>
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><box size="0.24 0.20 0.08"/></geometry>
+        <geometry><box size="0.22 0.20 0.08"/></geometry>
         <material name="orange"/>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><box size="0.24 0.20 0.08"/></geometry>
+        <geometry><box size="0.22 0.20 0.08"/></geometry>
       </collision>
     </link>
+    <gazebo reference="payload_link">
+      <material>Gazebo/Orange</material>
+    </gazebo>
   </xacro:if>
-
-  <!-- IMU Link -->
-  <joint name="imu_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="imu_link"/>
-    <origin xyz="0 0 0.02" rpy="0 0 0"/>
-  </joint>
-  <link name="imu_link">
-    <inertial>
-      <mass value="0.05"/>
-      <xacro:box_inertia m="0.05" x="0.02" y="0.02" z="0.01"/>
-    </inertial>
-  </link>
 
   <!-- Recursive roller ring macro (12 rollers per mecanum wheel) -->
   <xacro:macro name="roller_ring" params="prefix sign idx:=0 count:=12">
@@ -126,26 +226,18 @@
         </collision>
       </link>
 
-      <link name="${prefix}_roller_mount_${idx}"/>
-      <joint name="${prefix}_roller_mount_${idx}_joint" type="fixed">
-        <parent link="${prefix}_wheel_link"/>
-        <child link="${prefix}_roller_mount_${idx}"/>
-        <origin xyz="${roller_hub_r * cos(phi)} 0 ${roller_hub_r * sin(phi)}" rpy="0 ${-phi - pi/2.0} 0"/>
-      </joint>
-
       <joint name="${prefix}_roller_${idx}_joint" type="continuous">
-        <parent link="${prefix}_roller_mount_${idx}"/>
+        <parent link="${prefix}_wheel_link"/>
         <child link="${prefix}_roller_${idx}_link"/>
-        <origin xyz="0 0 0" rpy="${-sign * pi/4.0} ${pi/2.0} 0"/>
+        <origin xyz="${roller_hub_r * cos(phi)} 0 ${roller_hub_r * sin(phi)}" rpy="${-sign * pi/4.0} ${-phi} 0"/>
         <axis xyz="0 0 1"/>
         <dynamics damping="0.0001" friction="0.0"/>
       </joint>
 
       <gazebo reference="${prefix}_roller_${idx}_link">
+        <material>Gazebo/Black</material>
         <mu1>1.0</mu1>
         <mu2>1.0</mu2>
-        <kp>1000000.0</kp>
-        <kd>100.0</kd>
       </gazebo>
 
       <xacro:roller_ring prefix="${prefix}" sign="${sign}" idx="${idx + 1}" count="${count}"/>
@@ -174,7 +266,13 @@
         <geometry>
           <cylinder radius="${roller_hub_r if drive_mode == 'mecanum' else wheel_radius}" length="${wheel_width}"/>
         </geometry>
-        <material name="dark_gray"/>
+        <material name="gray"/>
+      </visual>
+      <!-- Hub axle cap visual -->
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2.0} 0 0"/>
+        <geometry><cylinder radius="0.022" length="${wheel_width + 0.012}"/></geometry>
+        <material name="gray"/>
       </visual>
       <xacro:unless value="${drive_mode == 'mecanum'}">
         <collision>
@@ -184,18 +282,20 @@
       </xacro:unless>
     </link>
 
+    <gazebo reference="${prefix}_wheel_link">
+      <material>Gazebo/Grey</material>
+      <xacro:unless value="${drive_mode == 'mecanum'}">
+        <mu1>1.0</mu1>
+        <mu2>0.8</mu2>
+      </xacro:unless>
+    </gazebo>
+
     <xacro:if value="${drive_mode == 'mecanum'}">
       <xacro:roller_ring prefix="${prefix}" sign="${sign}"/>
     </xacro:if>
-    <xacro:unless value="${drive_mode == 'mecanum'}">
-      <gazebo reference="${prefix}_wheel_link">
-        <mu1>1.0</mu1>
-        <mu2>0.8</mu2>
-      </gazebo>
-    </xacro:unless>
   </xacro:macro>
 
-  <!-- 4 wheels: FL/RR sign=-1, FR/RL sign=+1 matching robot_ai kinematics -->
+  <!-- 4 wheels FL/RR sign=-1, FR/RL sign=+1 matching robot_ai kinematics -->
   <xacro:wheel prefix="front_left"  x_pos="${wheel_lx}"  y_pos="${wheel_ly}"  sign="-1"/>
   <xacro:wheel prefix="front_right" x_pos="${wheel_lx}"  y_pos="${-wheel_ly}" sign="1"/>
   <xacro:wheel prefix="rear_left"   x_pos="${-wheel_lx}" y_pos="${wheel_ly}"  sign="1"/>
